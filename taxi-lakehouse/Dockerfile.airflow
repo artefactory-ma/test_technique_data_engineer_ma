@@ -1,0 +1,34 @@
+FROM ghcr.io/astral-sh/uv:0.9.16 AS uv
+FROM apache/airflow:3.1.8-python3.12
+
+USER root
+
+COPY --from=uv /uv /usr/local/bin/uv
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openjdk-17-jre-headless \
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d -o airflow -g 0 /opt/taxi
+
+USER airflow
+WORKDIR /opt/taxi
+
+ENV UV_CACHE_DIR=/opt/uv-cache \
+    UV_LINK_MODE=copy
+
+COPY --chown=airflow:0 pyproject.toml uv.lock ./
+
+# Cache third-party dependencies separately from the application code.
+RUN --mount=type=cache,target=/opt/uv-cache,uid=50000,gid=0 \
+    uv sync --locked --no-dev --no-python-downloads --no-editable --no-install-project
+
+COPY --chown=airflow:0 README.md ./
+COPY --chown=airflow:0 src/ ./src/
+
+RUN --mount=type=cache,target=/opt/uv-cache,uid=50000,gid=0 \
+    uv sync --locked --no-dev --no-python-downloads --no-editable
+
+# Use a writable cache outside the build-only mount.
+ENV UV_CACHE_DIR=/opt/taxi/.uv-cache
+
+RUN uv run --no-sync python -c "import taxi_lakehouse; print(taxi_lakehouse.__file__)"
