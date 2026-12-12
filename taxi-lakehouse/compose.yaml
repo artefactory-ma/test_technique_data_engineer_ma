@@ -1,0 +1,49 @@
+x-taxi-app: &taxi-app
+  image: taxi-lakehouse-app:local
+  build:
+    context: .
+    dockerfile: Dockerfile.airflow
+  env_file:
+    - .env
+
+services:
+  gcs:
+    image: fsouza/fake-gcs-server:1.52.3
+    command: ["-scheme", "http", "-filesystem-root", "/storage"]
+    ports:
+      - "127.0.0.1:4443:4443"
+    volumes:
+      - gcs-data:/storage
+
+  airflow:
+    <<: *taxi-app
+    command: standalone
+    depends_on:
+      - gcs
+    environment:
+      STORAGE_EMULATOR_HOST: http://gcs:4443
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - airflow-data:/opt/airflow
+      - ./dags:/opt/airflow/dags:ro
+
+  dashboard:
+    <<: *taxi-app
+    entrypoint: ["uv", "run", "--project", "/opt/taxi", "--no-sync", "streamlit", "run"]
+    command:
+      - /opt/taxi/src/taxi_lakehouse/serving/dashboard.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+    depends_on:
+      - gcs
+    environment:
+      STORAGE_EMULATOR_HOST: http://gcs:4443
+    ports:
+      - "127.0.0.1:8501:8501"
+
+volumes:
+  gcs-data:
+  airflow-data:

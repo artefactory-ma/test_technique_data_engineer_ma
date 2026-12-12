@@ -1,0 +1,23 @@
+[project]
+name = "taxi-lakehouse"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Hassan EL KHARROUBI", email = "elkharroubihassan@outlook.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "duckdb>=2.0.1",
+    "google-cloud-storage>=3.18.1",
+    "pyspark>=4.3.0",
+    "streamlit>=1.68.0",
+    "truststore>=0.10.5",
+]
+
+[project.scripts]
+taxi-lakehouse = "taxi_lakehouse:main"
+
+[build-system]
+requires = ["uv_build>=0.9.16,<0.10.0"]
+build-backend = "uv_build"
